@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DocPrint Studio — ID Card & Document Print Tool (Offline)</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon">D</div>
+        <div class="brand-text">
+          <h1>DocPrint Studio</h1>
+          <span>Aadhaar / ID Card &amp; Document Print Helper</span>
+        </div>
+      </div>
+
+      <nav class="mode-switch" aria-label="Print Mode">
+        <button class="mode-btn active" id="modeIdBtn" data-mode="id">
+          🪪 ID Card (Front+Back)
+        </button>
+        <button class="mode-btn" id="modeDocBtn" data-mode="doc">
+          📄 Document (A4/Legal)
+        </button>
+      </nav>
+
+      <div class="top-actions">
+        <span class="badge-offline">● ১০০% অফলাইন</span>
+        <button class="btn btn-sm" id="undoBtn" title="Undo (Ctrl+Z)" disabled>↶</button>
+        <button class="btn btn-sm" id="redoBtn" title="Redo (Ctrl+Y)" disabled>↷</button>
+        <button class="btn" id="exportPngBtn" title="Save current sheet as 300 DPI PNG">
+          💾 PNG
+        </button>
+        <button class="btn btn-accent" id="exportPdfBtn" title="Download exact 300 DPI multi-page PDF offline">
+          📥 PDF (300 DPI)
+        </button>
+        <button class="btn btn-primary" id="printBtn" title="Print or Save as PDF (Ctrl+P)">
+          🖨️ Print
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <div class="workspace">
+      <!-- Left Sidebar Controls -->
+      <aside class="sidebar">
+        <div class="paste-hint">
+          💡 <strong>শর্টকাট:</strong> WhatsApp Web বা যেকোনো জায়গা থেকে ছবি কপি করে এখানে <strong>Ctrl+V</strong> চাপুন অথবা Drag &amp; Drop করুন!
+        </div>
+
+        <!-- ==================== ID CARD PANEL ==================== -->
+        <section id="idPanel" class="panel-group" style="display:flex; flex-direction:column; gap:14px;">
+          <div class="panel-card">
+            <div class="panel-title">
+              <span>১. ID কার্ডের ছবি দিন</span>
+              <button class="btn btn-sm btn-danger" id="clearCurrentIdBtn">Reset</button>
+            </div>
+
+            <div class="slot-grid">
+              <!-- Front Slot -->
+              <div class="upload-slot active-slot" id="slotFront" data-slot="front">
+                <div class="slot-label">
+                  <span>Front (সামনে)</span>
+                  <span style="color:#60a5fa; font-size:10px;">Active</span>
+                </div>
+                <div class="slot-thumb" id="thumbFront">
+                  <span>Click / Drop<br/>অথবা Ctrl+V</span>
+                </div>
+                <div class="slot-actions">
+                  <button class="btn btn-sm" id="cropFrontBtn" disabled>✂️ Crop</button>
+                  <button class="btn btn-sm" id="uploadFrontBtn">📁</button>
+                </div>
+                <input type="file" id="fileFront" accept="image/*" hidden />
+              </div>
+
+              <!-- Back Slot -->
+              <div class="upload-slot" id="slotBack" data-slot="back">
+                <div class="slot-label">
+                  <span>Back (পেছনে)</span>
+                  <span style="color:#94a3b8; font-size:10px;"></span>
+                </div>
+                <div class="slot-thumb" id="thumbBack">
+                  <span>Click / Drop<br/>অথবা Ctrl+V</span>
+                </div>
+                <div class="slot-actions">
+                  <button class="btn btn-sm" id="cropBackBtn" disabled>✂️ Crop</button>
+                  <button class="btn btn-sm" id="uploadBackBtn">📁</button>
+                </div>
+                <input type="file" id="fileBack" accept="image/*" hidden />
+              </div>
+            </div>
+
+            <div class="quick-tools">
+              <button class="btn btn-sm" id="rotLeftBtn" title="Rotate Left 90°">↺ 90°</button>
+              <button class="btn btn-sm" id="rotRightBtn" title="Rotate Right 90°">↻ 90°</button>
+              <button class="btn btn-sm" id="flipHBtn" title="Flip Horizontal">⇄ Flip</button>
+              <button class="btn btn-sm" id="swapBtn" title="Swap Front & Back">⇅ Swap</button>
+            </div>
+
+            <button class="btn btn-accent btn-block btn-sm" id="addPairBtn" disabled>
+              ➕ এই জোড়াটি A4 শীটে যোগ করুন (Max 4 Pairs)
+            </button>
+            <button class="btn btn-sm btn-block hidden" id="cancelEditPairBtn" type="button">
+              ✕ Edit বাতিল করুন (নতুন জোড়া দিন)
+            </button>
+          </div>
+
+          <!-- Saved Pairs List -->
+          <div class="panel-card" id="pairQueueCard" style="display:none;">
+            <div class="panel-title">
+              <span>A4 শীটে যুক্ত জোড়া (<span id="pairCount">0</span>/4)</span>
+              <button class="btn btn-sm btn-danger" id="clearPairsBtn">Clear All</button>
+            </div>
+            <div class="pair-list" id="pairList"></div>
+          </div>
+
+          <!-- ID Layout Settings -->
+          <div class="panel-card">
+            <div class="panel-title"><span>২. সাইজ ও প্রিন্ট লেআউট</span></div>
+
+            <div class="control-row">
+              <label for="cardSizePreset">কার্ড সাইজ</label>
+              <select id="cardSizePreset">
+                <option value="cr80">Aadhaar / CR80 (85.6 × 54 mm)</option>
+                <option value="laminate">Lamination সহ (88 × 56 mm)</option>
+                <option value="voter">একটু বড় (90 × 58 mm)</option>
+              </select>
+            </div>
+
+            <div class="control-row">
+              <label for="idOrient">কার্ডের দিক</label>
+              <select id="idOrient">
+                <option value="auto">Auto (লম্বা/আড়াআড়ি নিজেই ধরবে)</option>
+                <option value="landscape">Landscape (85.6 × 54)</option>
+                <option value="portrait">Portrait (54 × 85.6)</option>
+              </select>
+            </div>
+
+            <div class="control-row">
+              <label for="idFit">ইমেজ ফিট</label>
+              <select id="idFit">
+                <option value="contain">সঠিক অনুপাত (স্ট্রেচ হবে না)</option>
+                <option value="fill">বক্স ভরে দাও (Fill)</option>
+              </select>
+            </div>
+
+            <label class="checkbox-row">
+              <input type="checkbox" id="autoCropChk" checked />
+              ছবি দিলেই অটো কোনা ধরবে (Auto Crop)
+            </label>
+
+            <div class="control-row">
+              <label for="idArrange">সাজানোর ধরন</label>
+              <select id="idArrange">
+                <option value="side">পাশে-পাশে (Front | Back)</option>
+                <option value="stack">উপরে-নিচে (Front / Back)</option>
+              </select>
+            </div>
+
+            <div class="control-row">
+              <label for="idBorder">বর্ডার / কাটিং লাইন</label>
+              <select id="idBorder">
+                <option value="dashed">Dashed (কাটার দাগ)</option>
+                <option value="solid">Solid (হালকা লাইন)</option>
+                <option value="none">কোনো বর্ডার নেই</option>
+              </select>
+            </div>
+
+            <div class="control-row">
+              <label for="idGap">দুই কার্ডের ফাঁকা (mm)</label>
+              <input type="number" id="idGap" min="0" max="20" step="1" value="6" style="width:72px;" />
+            </div>
+
+            <label class="checkbox-row">
+              <input type="checkbox" id="idFoldLine" />
+              মাঝে Fold করার হালকা দাগ দেখান
+            </label>
+
+            <label class="checkbox-row">
+              <input type="checkbox" id="idCenterV" />
+              পেজের একদম মাঝখানে বসান (১ জোড়ার জন্য ভালো)
+            </label>
+          </div>
+        </section>
+
+        <!-- ==================== DOCUMENT PANEL ==================== -->
+        <section id="docPanel" class="panel-group hidden" style="display:flex; flex-direction:column; gap:14px;">
+          <div class="panel-card">
+            <div class="panel-title">
+              <span>১. ডকুমেন্টের ছবি যোগ করুন</span>
+              <button class="btn btn-sm btn-danger" id="clearDocsBtn">Clear</button>
+            </div>
+
+            <div class="dropzone-doc" id="docDropzone">
+              <p>📁 ক্লিক করুন বা ছবি Drop করুন</p>
+              <span>একাধিক পেজ একসাথে নেওয়া যাবে (অথবা Ctrl+V)</span>
+              <input type="file" id="fileDocs" accept="image/*" multiple hidden />
+            </div>
+
+            <div class="doc-list" id="docList"></div>
+
+            <div class="quick-tools" id="docQuickTools">
+              <button class="btn btn-sm" id="docCropBtn" disabled>✂️ Crop</button>
+              <button class="btn btn-sm" id="docRotLeftBtn" disabled>↺ 90°</button>
+              <button class="btn btn-sm" id="docRotRightBtn" disabled>↻ 90°</button>
+              <button class="btn btn-sm" id="docFlipBtn" disabled>⇄ Flip</button>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <div class="panel-title"><span>২. পেজ ও প্রিন্ট সেটিংস</span></div>
+
+            <div class="control-row">
+              <label for="docPaper">পেপার সাইজ</label>
+              <select id="docPaper">
+                <option value="a4">A4 (210 × 297 mm)</option>
+                <option value="legal">Legal (216 × 356 mm)</option>
+                <option value="letter">Letter (216 × 279 mm)</option>
+              </select>
+            </div>
+
+            <div class="control-row">
+              <label for="docOrient">Orientation</label>
+              <select id="docOrient">
+                <option value="portrait">Portrait (লম্বা)</option>
+                <option value="landscape">Landscape (আড়াআড়ি)</option>
+              </select>
+            </div>
+
+            <div class="control-row">
+              <label for="docMargin">মার্জিন (mm)</label>
+              <select id="docMargin">
+                <option value="0">0 mm (Full Bleed)</option>
+                <option value="6" selected>6 mm (Narrow)</option>
+                <option value="12">12 mm (Normal)</option>
+              </select>
+            </div>
+
+            <div class="control-row">
+              <label for="docFit">ফিট মোড</label>
+              <select id="docFit">
+                <option value="contain">Fit to Page (কাটবে না)</option>
+                <option value="fill">Stretch Full Page</option>
+                <option value="cover">Fill (Crop হবে)</option>
+              </select>
+            </div>
+
+            <div class="control-row">
+              <label for="docPerSheet">প্রতি পেজে ডকুমেন্ট</label>
+              <select id="docPerSheet">
+                <option value="1" selected>1টি (Full Page)</option>
+                <option value="2">2টি (উপরে-নিচে / 2-Up)</option>
+                <option value="4">4টি (গ্রিড / 4-Up)</option>
+              </select>
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-head">
+                <span>ডকুমেন্ট সাইজ (Resize)</span>
+                <strong id="valDocScale">100%</strong>
+              </div>
+              <input type="range" id="rangeDocScale" min="15" max="100" step="1" value="100" />
+              <div class="doc-size-readout" id="docSizeReadout">Exact print size: —</div>
+            </div>
+
+            <div class="doc-mm-grid">
+              <label>
+                <span>Width (mm)</span>
+                <input type="number" id="docWidthMm" min="15" max="356" step="0.5" placeholder="auto" />
+              </label>
+              <label>
+                <span>Height (mm)</span>
+                <input type="number" id="docHeightMm" min="15" max="356" step="0.5" placeholder="auto" />
+              </label>
+              <button class="btn btn-sm" id="docLockAspectBtn" type="button" title="Lock / Unlock Aspect Ratio">🔒</button>
+            </div>
+
+            <div class="chip-grid chip-grid-4" id="docScalePresets">
+              <button class="chip" type="button" data-scale="25">25%</button>
+              <button class="chip" type="button" data-scale="50">50%</button>
+              <button class="chip" type="button" data-scale="75">75%</button>
+              <button class="chip active" type="button" data-scale="100">100%</button>
+            </div>
+
+            <div class="control-row">
+              <label for="docPos">পেজে অবস্থান</label>
+              <select id="docPos">
+                <option value="center">মাঝখানে (Center)</option>
+                <option value="top">উপরে (Top)</option>
+                <option value="bottom">নিচে (Bottom)</option>
+              </select>
+            </div>
+
+            <div class="control-row">
+              <label for="docBorder">বর্ডার / ফ্রেম</label>
+              <select id="docBorder">
+                <option value="none">কোনো বর্ডার নেই</option>
+                <option value="solid">Solid (হালকা লাইন)</option>
+                <option value="dashed">Dashed (কাটার দাগ)</option>
+              </select>
+            </div>
+
+            <button class="btn btn-sm btn-block" id="applyDocLayoutAllBtn" type="button">
+              এই সাইজ/পজিশন সব পেজে দিন
+            </button>
+          </div>
+        </section>
+
+        <!-- ==================== SHARED ENHANCEMENT PANEL ==================== -->
+        <div class="panel-card">
+          <div class="panel-title">
+            <span>৩. পরিষ্কার করুন (<span id="targetLabel">Front</span>)</span>
+            <button class="btn btn-sm" id="applyAllBtn" title="Apply these filter settings to all images">সবগুলোয় দিন</button>
+          </div>
+
+          <div class="chip-grid" id="filterChips">
+            <button class="chip active" data-filter="original">Original</button>
+            <button class="chip" data-filter="magic">✨ Magic Color</button>
+            <button class="chip" data-filter="bw">Xerox B&amp;W</button>
+            <button class="chip" data-filter="idbw">🪪 ID B&amp;W</button>
+            <button class="chip" data-filter="cheque">🏦 Cheque B&amp;W</button>
+            <button class="chip" data-filter="gray">Grayscale</button>
+          </div>
+
+          <label class="checkbox-row">
+            <input type="checkbox" id="removeShadowChk" />
+            ছায়া / হলদেটে ভাব সরান (Shadow Remove)
+          </label>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <span>Brightness</span>
+              <strong id="valBrightness">0</strong>
+            </div>
+            <input type="range" id="rangeBrightness" min="-50" max="50" value="0" />
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <span>Contrast</span>
+              <strong id="valContrast">0</strong>
+            </div>
+            <input type="range" id="rangeContrast" min="-50" max="50" value="0" />
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <span>Sharpness (লেখা তীক্ষ্ণ)</span>
+              <strong id="valSharpness">0</strong>
+            </div>
+            <input type="range" id="rangeSharpness" min="0" max="100" value="0" />
+          </div>
+
+          <button class="btn btn-sm btn-block" id="resetFiltersBtn">ফিল্টার রিসেট করুন</button>
+        </div>
+      </aside>
+
+      <!-- Live Print Preview Stage -->
+      <main class="stage">
+        <div class="stage-toolbar">
+          <div class="stage-info">
+            <span id="stageStatus">A4 Preview • 85.6 × 54 mm (Aadhaar Exact Size)</span>
+            <span>| প্রিন্ট করার সময় <strong>Scale: 100%</strong> এবং <strong>Margins: None</strong> রাখুন</span>
+          </div>
+          <div class="zoom-controls">
+            <button class="btn btn-sm" id="zoomOutBtn">−</button>
+            <span id="zoomLabel" style="min-width:40px; text-align:center;">62%</span>
+            <button class="btn btn-sm" id="zoomInBtn">+</button>
+            <button class="btn btn-sm" id="zoomFitBtn">Fit</button>
+          </div>
+        </div>
+
+        <div class="stage-scroll" id="stageScroll">
+          <div class="sheet-wrapper" id="sheetWrapper">
+            <!-- Rendered print sheets injected here -->
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- 4-Point Perspective Crop Modal -->
+  <div class="modal-backdrop" id="cropModal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <div>
+          <h2>✂️ ৪-কোনা ধরে ছবি সোজা করুন (Perspective Crop)</h2>
+          <span>নীল গোল বিন্দুগুলো টানলে পাশে <strong>জুম গ্লাস</strong> দেখাবে — নিখুঁতভাবে চার কোনায় বসান</span>
+        </div>
+        <button class="btn btn-sm" id="cropCancelBtn">✕ বন্ধ</button>
+      </div>
+      <div class="crop-stage">
+        <div class="crop-canvas-wrap">
+          <canvas id="cropCanvas"></canvas>
+          <canvas id="cropOverlay"></canvas>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <div style="display:flex; gap:8px;">
+          <button class="btn btn-sm btn-accent" id="cropAutoBtn">✨ Auto Detect</button>
+          <button class="btn btn-sm" id="cropChequeAutoBtn">🏦 Cheque Crop</button>
+          <button class="btn btn-sm" id="cropResetBtn">পুরো ছবি (Reset)</button>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button class="btn" id="cropCancelBtn2">Cancel</button>
+          <button class="btn btn-primary" id="cropApplyBtn">✓ Apply &amp; Straighten</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="image-ops.js"></script>
+  <script src="pdf-export.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
